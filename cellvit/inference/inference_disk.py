@@ -42,7 +42,6 @@ from cellvit.inference.postprocessing_cupy import (
     BatchPoolingActor,
     DetectionCellPostProcessorCupy,
 )
-from cellvit.inference.ray_schedule import plan_ray_actors, ray_cpu_budget
 from cellvit.models.cell_segmentation.cellvit import CellViT
 from cellvit.models.cell_segmentation.cellvit_256 import CellViT256
 from cellvit.models.cell_segmentation.cellvit_sam import CellViTSAM
@@ -378,38 +377,15 @@ class CellViTInference:
                 "PYTHONPATH": project_root
             }
         }
-        ray_plan = plan_ray_actors(self.batch_size)
-        ray.init(num_cpus=ray_cpu_budget(), runtime_env=runtime_env)
+        ray.init(num_cpus=os.cpu_count() - 2, runtime_env=runtime_env)
         # workers for loading data
         num_workers = int(3 / 4 * os.cpu_count())
         if num_workers is None:
             num_workers = 16
         num_workers = int(np.clip(num_workers, 1, 4 * self.batch_size))
         self.num_workers = num_workers
-        self.ray_actors = ray_plan["ray_actors"]
-        self.ray_actor_cpus = ray_plan["actor_cpus"]
-        if (
-            self.ray_actors != ray_plan["requested_actors"]
-            or self.ray_actor_cpus != 8
-        ):
-            self.logger.info(
-                "Adjusting Ray postprocessing workers to fit available CPUs: "
-                f"requested {ray_plan['requested_actors']} actors with 8 CPUs each, "
-                f"using {self.ray_actors} actors with {self.ray_actor_cpus} CPUs each "
-                f"({ray_plan['ray_cpus']} Ray CPUs)"
-            )
+        self.ray_actors = int(np.clip(1 / 2 * self.batch_size, 4, 8))
         self.logger.info(f"Using {self.ray_actors} ray-workers")
-
-    def _create_batch_pooling_actors(self, postprocessor) -> list:
-        """Create Ray postprocessing actors with a schedulable CPU reservation."""
-        actor_cls = BatchPoolingActor
-        actor_cpus = getattr(self, "ray_actor_cpus", 8)
-        if actor_cpus != 8:
-            actor_cls = BatchPoolingActor.options(num_cpus=actor_cpus, num_gpus=0.1)
-        return [
-            actor_cls.remote(postprocessor, self.run_conf)
-            for _ in range(self.ray_actors)
-        ]
 
     def process_wsi(
         self,
@@ -452,7 +428,10 @@ class CellViTInference:
         )
 
         # create ray actors for batch-wise postprocessing
-        batch_pooling_actors = self._create_batch_pooling_actors(postprocessor)
+        batch_pooling_actors = [
+            BatchPoolingActor.remote(postprocessor, self.run_conf)
+            for i in range(self.ray_actors)
+        ]
         call_ids = []
 
         with torch.no_grad():
