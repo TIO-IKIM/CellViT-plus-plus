@@ -5,6 +5,9 @@ NVIDIA GB10 / DGX Spark-class machines (`linux-aarch64`, CUDA 13). It leaves
 upstream `environment.yaml`, `requirements.txt`, and `check_environment.py`
 unchanged.
 
+Whole-slide runtime, memory and reproducibility measurements are in
+[BENCHMARK_ARM64.md](BENCHMARK_ARM64.md).
+
 The local environment name is `cellvit`. The repository files keep the ARM64
 suffix so the procedure can be reused on other aarch64 hosts.
 
@@ -81,9 +84,13 @@ pip install --constraint /tmp/cellvit-constraints.txt \
 pip install --no-deps pathopatch==1.0.2
 ```
 
-`environment_arm64.yaml` installs conda Pillow 13.0.0. Installing
-`wsidicomizer==0.14.1` pulls `opentile==0.12.0`, which requires Pillow `<11`,
-so the successful environment ends with Pillow 10.4.0.
+`opentile==0.12.0`, pulled in by `wsidicomizer==0.14.1`, requires Pillow
+`>=10.1.0,<11`. The validated environment therefore uses Pillow 10.4.0.
+`environment_arm64.yaml` now pins conda-forge `pillow=10.4.0`, which a
+dry-run resolved on `linux-aarch64` without additional package conflicts.
+The original working environment first installed conda Pillow 13.0.0 and
+later replaced it with pip Pillow 10.4.0. That working environment was not
+rebuilt for this documentation update.
 
 ## Validate
 
@@ -102,6 +109,52 @@ pip check
 3. Inference-module imports, including PathoPatch live loading
 4. CuPy GPU add and cuCIM GPU filter, without example slides
 5. Ray worker import of `DetectionCellPostProcessorCupy`
+
+## CUDA driver, conda CUDA packages and PyTorch wheels
+
+These CUDA identifiers are related, but they are not the same version
+number:
+
+- The NVIDIA driver reports the maximum CUDA version it supports. On the
+  tested GB10 host, `nvidia-smi` reported driver `580.196.07` and CUDA
+  `13.0`.
+- PyTorch `2.13.0+cu130` is a CUDA 13.0 wheel. It ships its own CUDA 13.0
+  userspace runtime and does not use the conda `cuda-version` package as
+  its runtime.
+- conda-forge `cuda-version` is a metapackage that selects matching CUDA
+  library builds for packages such as CuPy. The validated environment
+  installed `cuda-version=13.5`, which pulled conda `cuda-cudart 13.5.76`
+  and `cuda-nvrtc 13.5.79`.
+- RAPIDS `cucim=26.04.00` is selected by the `cuda13` build string, not by
+  the exact `13.0` or `13.5` patch version.
+
+`cuda-version=13.5` is therefore not required by the NVIDIA driver CUDA
+13.0 report, and it is not required by the PyTorch cu130 wheel. It is the
+conda CUDA library line that was actually installed and used for the
+validated CuPy/cuCIM stack. A dry-run with `cuda-version=13.0` also solved
+on this host and selected `cuda-cudart 13.0.96`, but that combination was
+not installed or runtime-tested. The pin is kept at 13.5 so recreation
+matches the tested environment rather than the driver banner.
+
+The driver must be new enough to run CUDA 13 userspace code. A newer conda
+CUDA 13.5 runtime can still run on a driver whose advertised CUDA version
+is 13.0, which is what happened on the tested host. This is a
+compatibility observation for that driver, not a claim that every CUDA
+13.0 driver will accept every later 13.x userspace library.
+
+## Tested hardware and software
+
+The installation and inference checks in this document were performed on:
+
+- NVIDIA GB10, compute capability 12.1, driver 580.196.07
+- Ubuntu 24.04 `linux-aarch64`, 20 CPU cores, 121 GiB unified memory
+- conda environment `cellvit`, Python 3.11.18
+- PyTorch 2.13.0+cu130 and torchvision 0.28.0+cu130
+- Ray 2.55.0
+
+The following were not tested: other ARM64 GPUs, AMD64 hosts, discrete
+RTX GPUs, a second clean GB10 recreation of this environment, training,
+and the viewer or annotation tool.
 
 ## Successful package versions
 
@@ -123,7 +176,7 @@ Recorded from the working `cellvit` environment:
 | scipy | 1.16.3 | conda-forge |
 | pandas | 3.0.6 | conda-forge |
 | matplotlib | 3.11.2 | conda-forge |
-| pillow | 10.4.0 | pip, after PathoPatch DICOM extras |
+| pillow | 10.4.0 | pip in the validated environment; conda pin for recreation |
 | torch | 2.13.0+cu130 | pip, PyTorch CUDA 13.0 index |
 | torchvision | 0.28.0+cu130 | pip, PyTorch CUDA 13.0 index |
 | opencv-python-headless | 4.11.0.86 | pip |
@@ -177,6 +230,36 @@ Phase 3 runtime assessment of those warnings:
 
 These warnings were left in place. The working environment was not changed
 to silence `pip check`.
+
+| Warning class | Examples | Action |
+|---|---|---|
+| Conda/pip naming differences | `cupy-cuda13x`, `nvidia-nvimgcodec-cu13` | Keep conda CUDA 13 CuPy/cuCIM builds |
+| Intentionally overridden constraints | PathoPatch `--no-deps` pins | Keep explicit runtime packages |
+| Package metadata discrepancies | `nvidia-cusparselt-cu13` wheel tag | Keep if GPU compute succeeds |
+| Genuine runtime compatibility risks | none confirmed in the validated inference run | Do not change pins only to silence warnings |
+
+`shapely` is installed from conda as 1.8.5. Import metadata may report
+1.8.5.post1. The overlap-cleaner check uses the Shapely 1.8 `STRtree`
+API.
+
+## Recreating the environment on another GB10 host
+
+The documented commands are sufficient to attempt recreation on another
+compatible `linux-aarch64` GB10 system with a CUDA 13-capable NVIDIA
+driver, Miniforge/Mamba, and network access to conda-forge, rapidsai and
+the PyTorch cu130 wheel index. Exact rebuildability still depends on those
+channels continuing to publish the pinned builds.
+
+A later independent recreation test should:
+
+1. Create a new environment name, leaving the existing `cellvit`
+   environment untouched.
+2. Follow this document from `mamba env create` through
+   `python check_environment_arm64.py` and `pip check`.
+3. Record resolved package versions against the table above.
+4. Only then run the example-slide inference command.
+
+That second environment has not been created yet.
 
 ## Required inference compatibility fix
 
@@ -347,47 +430,14 @@ remain unexplained without the original reference command line.
 
 ## Phase 4A batch-size benchmarks
 
-The same slide, checkpoint, PanNuke classifier, AMP setting, GeoJSON export
-and graph export were rerun at batch sizes 4, 8 and 16. Phase 3 outputs were
-left unchanged. Phase 4A outputs are in:
-
-- `test-results/x_40/phase4a_samh_bs4`
-- `test-results/x_40/phase4a_samh_bs8`
-- `test-results/x_40/phase4a_samh_bs16`
-
-| Batch | Wall (s) | Loop (s) | Patches/s loop | Alloc (GB) | Reserved (GB) | Avail. drop (GB) | Nuclei |
-|---|---|---|---|---|---|---|---|
-| 4 | 724.6 | 702.0 | 0.86 | 11.56 | 19.96 | 25.7 | 37933 |
-| 8 | 719.1 | 697.0 | 0.87 | 18.94 | 36.47 | 42.2 | 37933 |
-| 16 | 693.0 | 668.7 | 0.91 | 33.74 | 52.80 | 60.2 | 37933 |
-
-All three runs detected Connective 34333, Inflammatory 3563 and Neoplastic 37.
-Detection JSON, segmentation JSON, graph positions and embeddings were
-identical across batch sizes. Swap stayed below 1 MB. Minimum available
-unified memory during batch 16 was 40.3 GB.
-
-Warmed microbenchmarks on this host:
-
-- cuCIM patch decode: 0.043 s/patch
-- GPU forward: 1.52 patches/s at batch 4, 1.53 at batch 8, 1.55 at batch 16
-- One Ray postprocessing actor: 1.47 patches/s at batch 4, 1.31 at batch 16
-
-GPU forward is the largest single stage. Full-slide throughput is lower than
-isolated GPU forward because each batch also pays host transfer and Ray
-handoff. Decode is not limiting. Two postprocessing actors can overlap the
-GPU work.
-
-147 contours remain Shapely-invalid from ring self-intersections. They are
-0.39% of nuclei and 0.33% of total nuclear area. `buffer(0)` does not change
-their area. Two centroids lie 2 px from their contour, consistent with
-integer rounding. The original contours were left unchanged.
-
-Recommended setting on this GB10 host: `--batch_size 16` with
-`CUDA_VISIBLE_DEVICES=0` and checkpoint AMP. Use batch 8 if other GPU jobs
-need more unified-memory headroom.
+Batch-size runtime, memory, throughput, output agreement and limitations
+are documented in [BENCHMARK_ARM64.md](BENCHMARK_ARM64.md). On the tested
+GB10 host, batch 4 is the memory-efficient setting and batch 16 is the
+fastest measured setting. Those single-run results are not a statistical
+comparison.
 
 ## Inference notes
 
 - Export `CUDA_VISIBLE_DEVICES=0` rather than relying only on `--gpu`.
-- `--batch_size 16` is the fastest validated setting on this host.
+- See [BENCHMARK_ARM64.md](BENCHMARK_ARM64.md) for batch-size tradeoffs.
 - Keep the Ray actor scheduler on machines with fewer than 34 CPUs.

@@ -1,0 +1,11 @@
+stage,batch_size,median_s,patches_per_s,repeats,notes
+cucim_decode,32,1.3736841678619385,23.295,1,32 sequential patch reads after dataset setup; not batch-dependent
+gpu_forward_amp,4,2.630284070968628,1.5207482888062964,3,warmed median of 3 CUDA-synchronized forwards
+gpu_forward_amp,8,5.219101428985596,1.5328309113844738,3,warmed median of 3 CUDA-synchronized forwards
+gpu_forward_amp,16,10.315692663192749,1.5510349641463568,3,warmed median of 3 CUDA-synchronized forwards
+ray_postprocess_one_actor,4,2.718332529067993,1.4714903188725916,3,one BatchPoolingActor; warmed median of 3
+ray_postprocess_one_actor,8,5.897346496582031,1.3565423033285595,3,one BatchPoolingActor; warmed median of 3
+ray_postprocess_one_actor,16,12.17013168334961,1.3146940736795947,3,one BatchPoolingActor; warmed median of 3
+full_wsi_loop,4,702.025,0.863238,1,606 tissue patches; extraction start to final-batch wait
+full_wsi_loop,8,696.976,0.869472,1,606 tissue patches; extraction start to final-batch wait
+full_wsi_loop,16,668.725,0.906198,1,606 tissue patches; extraction start to final-batch wait
