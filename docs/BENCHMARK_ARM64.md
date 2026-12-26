@@ -9,6 +9,13 @@ These results describe runtime and memory on the tested machine. They are
 not a multi-run statistical study, and they do not establish biological
 accuracy.
 
+The published whole-slide measurements were collected with a working Ray
+scheduling fix. The unmodified upstream scheduler did not complete
+whole-slide inference on this 20-core host. Those original benchmark runs
+used the earlier scheduler implementation. The scheduling fix is
+independent of this ARM64 installation report and is submitted separately
+in [PR #47](https://github.com/TIO-IKIM/CellViT-plus-plus/pull/47).
+
 ## Tested configuration
 
 | Item | Tested value |
@@ -193,8 +200,9 @@ Decode is much cheaper than GPU forward. Isolated GPU throughput is about
 1.5 patches/s, while the full-slide loop is slower because each batch also
 pays host transfer and Ray handoff. One postprocessing actor is close to
 the GPU forward rate at batch 4 and slower at batch 16. Two actors were
-used on this 20-core host after the Ray scheduler capped the upstream
-actor request.
+used on this 20-core host after the working Ray scheduling fix capped the
+upstream actor request. Those Phase 4A measurements used the earlier
+scheduler implementation.
 
 The largest single measured stage is GPU forward. Increasing batch size
 from 4 to 16 barely changed isolated GPU throughput, which is consistent
@@ -221,7 +229,9 @@ environment was left unchanged. Installation details are in
 
 The recreation used the same example slide, SAM-H checkpoint, batch size
 4, default PanNuke classifier, GeoJSON export and graph export as the
-Phase 4A batch-4 run:
+Phase 4A batch-4 run. That recreate also used the earlier working Ray
+scheduler. The unmodified upstream scheduler was not used for that
+whole-slide run:
 
 | Check | Phase 4A batch 4 | Independent recreation |
 |---|---|---|
@@ -252,3 +262,6 @@ machine. They are not a multi-host reproducibility study.
   benchmarked.
 - The independent environment recreation was performed on the same GB10
   host, not on a second physical machine.
+- The published benchmarks required a working Ray scheduling fix. Users
+  on CPU-constrained machines may need PR #47 until that fix is
+  incorporated upstream.

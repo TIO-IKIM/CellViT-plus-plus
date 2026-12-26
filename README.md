@@ -161,7 +161,12 @@ documented separately:
 
 That procedure uses `environment_arm64.yaml` and
 `requirements_arm64_inference.txt`. It does not replace `environment.yaml`
-or `requirements.txt`.
+or `requirements.txt`. The ARM64 installation is independent of the Ray
+actor-scheduling fix submitted separately in
+[PR #47](https://github.com/TIO-IKIM/CellViT-plus-plus/pull/47).
+Whole-slide inference on the 20-core GB10 test machine required that
+scheduling fix. Users on CPU-constrained machines may need PR #47 until
+the upstream scheduler is updated.
 
 ### Docker Image
 We created a beta-version for a docker image. You can pull the image from here: [ikimhoerst/cellvit:beta](https://hub.docker.com/repository/docker/ikimhoerst/cellvit/general). The docker container has all requirements preinstalled and is intended to run on a linux/amd64 plattform. We included the CellViT-SAM-H checkpoint and all classifiers for this model inside the container.

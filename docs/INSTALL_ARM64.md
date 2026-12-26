@@ -8,6 +8,12 @@ unchanged.
 Whole-slide runtime, memory and reproducibility measurements are in
 [BENCHMARK_ARM64.md](BENCHMARK_ARM64.md).
 
+The ARM64 installation is independent of the Ray scheduling
+implementation. This branch keeps the upstream inference scheduler. The
+20-core GB10 test machine required a separate Ray scheduling fix for
+successful whole-slide inference. That fix is submitted in
+[PR #47](https://github.com/TIO-IKIM/CellViT-plus-plus/pull/47).
+
 The local environment name is `cellvit`. The repository files keep the ARM64
 suffix so the procedure can be reused on other aarch64 hosts.
 
@@ -27,7 +33,7 @@ separately below.
 
 ## Compatibility constraints
 
-These pins are required for unmodified CellViT++ inference on ARM64:
+These pins are required for CellViT++ inference on ARM64:
 
 | Component | Choice | Reason |
 |---|---|---|
@@ -263,7 +269,9 @@ An independent recreation was later performed on the same GB10 host:
    environment.
 4. One batch-4 CellViT-SAM-H inference run was then performed with the
    same example slide, checkpoint, GeoJSON export and graph export used
-   in the earlier validation.
+   in the earlier validation. That recreate used a working Ray
+   scheduling fix. The unmodified upstream scheduler was not used for
+   this whole-slide run.
 
 With warm conda and pip caches, the recreation took about 1 minute 54
 seconds: 7.6 s for `mamba env create`, 62.5 s for the PyTorch wheels,
@@ -293,33 +301,29 @@ This recreation used one GB10 host, one example slide and one checkpoint.
 It does not show that another physical machine, driver, or package-channel
 state will rebuild identically.
 
-## Required inference compatibility fix
+## Ray scheduling requirement on this host
 
 `BatchPoolingActor` is declared as `@ray.remote(num_cpus=8, num_gpus=0.1)`.
 Upstream inference requests at least four actors. Ray is initialised with
 `cpu_count - 2` CPUs. This GB10 host has 20 cores, so Ray receives 18 CPUs
-and only two actors can start. Extra actors stay pending and `ray.get()`
-waits forever after the patch loop.
+and only two of the requested 8-CPU actors can start. Extra actors stay
+pending and `ray.get()` waits forever after the patch loop.
 
-The architecture-independent scheduler lives in
-`cellvit/inference/ray_schedule.py`:
+The unmodified upstream scheduler did not complete whole-slide inference
+on this machine. The successful Phase 3 validation, Phase 4A benchmarks
+and independent `cellvit-repro` recreation all used a working Ray
+scheduling fix. Those original runs used the earlier scheduler
+implementation that estimated Ray CPUs from the host CPU count before
+`ray.init`. On this 20-core host that earlier fix started 2 actors with
+8 CPUs each.
 
-- Ray CPU budget is `max(1, cpu_count - 2)`.
-- Requested actors remain the upstream value `clip(batch_size / 2, 4, 8)`.
-- If the Ray budget is at least 8 CPUs, each actor keeps the original
-  8-CPU reservation and the actor count is capped to `ray_cpus // 8`.
-- If the Ray budget is below 8 CPUs, one actor is started with a reduced
-  reservation equal to the available Ray CPUs.
-
-On this machine, batch sizes 4, 8 and 16 all used 2 actors with 8 CPUs
-each. Hosts with at least 32 Ray CPUs keep 4 actors for batch 4/8. Hosts
-with at least 64 Ray CPUs keep 8 actors for batch 16.
-
-Regression tests:
-
-```bash
-PYTHONPATH=. python -m unittest cellvit.inference.test_ray_schedule -v
-```
+This ARM64 installation branch does not contain the scheduling fix. The
+fix is submitted separately in
+[PR #47](https://github.com/TIO-IKIM/CellViT-plus-plus/pull/47). Users on
+CPU-constrained machines, including hosts with fewer than 34 cores, may
+need PR #47 until that change is incorporated upstream. Installing the
+ARM64 environment alone is not sufficient for whole-slide inference on
+this 20-core host.
 
 ## Example data and checkpoint
 
@@ -472,4 +476,5 @@ comparison.
 
 - Export `CUDA_VISIBLE_DEVICES=0` rather than relying only on `--gpu`.
 - See [BENCHMARK_ARM64.md](BENCHMARK_ARM64.md) for batch-size tradeoffs.
-- Keep the Ray actor scheduler on machines with fewer than 34 CPUs.
+- On CPU-constrained machines, including this 20-core host, use the Ray
+  scheduling fix from PR #47 until that change is incorporated upstream.
