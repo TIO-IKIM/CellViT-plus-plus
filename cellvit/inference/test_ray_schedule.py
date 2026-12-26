@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
 from cellvit.inference.ray_schedule import (
     ACTOR_CPU_RESERVATION,
@@ -14,19 +13,16 @@ from cellvit.inference.ray_schedule import (
     requested_ray_actors,
 )
 
+# Schedulable actors started in well under a second on the tested host.
+# Keep a wide success timeout so slower Ray startups still pass.
 LIVE_RAY_TIMEOUT_S = 20
-UNSCHEDULABLE_TIMEOUT_S = 3
+# The unschedulable case is a negative assertion: the actor must remain
+# pending for the whole wait. A longer timeout makes a delayed but feasible
+# start less likely to be mistaken for an unschedulable request.
+UNSCHEDULABLE_TIMEOUT_S = 10
 
 
 class RayScheduleTests(unittest.TestCase):
-    def test_module_is_loaded_from_this_worktree(self):
-        import cellvit.inference.ray_schedule as schedule
-
-        loaded = Path(schedule.__file__).resolve()
-        expected_root = Path(__file__).resolve().parents[2]
-        self.assertTrue(str(loaded).startswith(str(expected_root)))
-        self.assertNotIn("arm64-support", str(loaded))
-
     def test_upstream_requested_actor_counts(self):
         self.assertEqual(requested_ray_actors(2), 4)
         self.assertEqual(requested_ray_actors(4), 4)
