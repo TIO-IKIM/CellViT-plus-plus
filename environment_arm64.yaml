@@ -1,0 +1,25 @@
+# ARM64 / Blackwell inference environment for CellViT++.
+# Recreate with the procedure in docs/INSTALL_ARM64.md.
+# This file intentionally omits PyTorch; install the CUDA 13 wheels afterwards.
+name: cellvit
+channels:
+  - rapidsai
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11.18
+  - pip=26.3.1
+  - cuda-version=13.5
+  - numpy=1.26.4
+  - shapely=1.8.5
+  - pydantic=1.10.22
+  - cucim=26.04.00=cuda13_py311_260408_ghgd9ab164_gn0_ph97b3de3
+  - cupy=13.6.0
+  - openslide=4.0.1
+  - scikit-image=0.26.0
+  - scipy=1.16.3
+  - pandas=3.0.6
+  - pyyaml=6.0.5
+  - pillow=13.0.0
+  - python-snappy=0.7.3
+  - matplotlib=3.11.2
