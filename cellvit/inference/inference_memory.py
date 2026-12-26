@@ -22,10 +22,7 @@ import ujson
 from cellvit.data.dataclass.cell_graph import CellGraphDataWSI
 from cellvit.data.dataclass.wsi import WSIMetadata
 from cellvit.inference.inference_disk import CellViTInference
-from cellvit.inference.postprocessing_cupy import (
-    BatchPoolingActor,
-    DetectionCellPostProcessorCupy,
-)
+from cellvit.inference.postprocessing_cupy import DetectionCellPostProcessorCupy
 from pathopatch.patch_extraction.dataset import (
     LivePatchWSIDataloader,
     LivePatchWSIDataset,
@@ -135,10 +132,7 @@ class CellViTInferenceMemory(CellViTInference):
         )
 
         # create ray actors for batch-wise postprocessing
-        batch_pooling_actors = [
-            BatchPoolingActor.remote(postprocessor, self.run_conf)
-            for i in range(self.ray_actors)
-        ]
+        batch_pooling_actors = self._create_batch_pooling_actors(postprocessor)
 
         call_ids = []
 
