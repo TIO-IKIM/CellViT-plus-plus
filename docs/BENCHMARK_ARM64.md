@@ -212,6 +212,33 @@ On this GB10 host, with this slide, checkpoint and AMP setting:
 
 These recommendations apply to the tested configuration only.
 
+## Independent environment recreation
+
+The documented ARM64 install was later repeated in a fresh environment
+named `cellvit-repro` on the same GB10 host. The original `cellvit`
+environment was left unchanged. Installation details are in
+[INSTALL_ARM64.md](INSTALL_ARM64.md).
+
+The recreation used the same example slide, SAM-H checkpoint, batch size
+4, default PanNuke classifier, GeoJSON export and graph export as the
+Phase 4A batch-4 run:
+
+| Check | Phase 4A batch 4 | Independent recreation |
+|---|---|---|
+| Nuclei | 37933 | 37933 |
+| Connective / Inflammatory / Neoplastic | 34333 / 3563 / 37 | 34333 / 3563 / 37 |
+| Detection JSON | identical | identical |
+| Segmentation JSON | identical | identical |
+| Graph embeddings | `(37933, 1280)` | bitwise identical |
+| GeoJSON | UUID `id` fields only | UUID `id` fields only |
+| Wall-clock runtime | 724.6 s | 725.8 s |
+| Peak allocated / reserved memory | 11.56 / 19.96 GB | 11.56 / 19.96 GB |
+
+Detection, classification, contours and embeddings therefore reproduced
+exactly. GeoJSON differed only because each export writes new random
+feature IDs. These results are one recreate and one inference run on one
+machine. They are not a multi-host reproducibility study.
+
 ## Known limitations
 
 - Each whole-slide batch size was measured once.
@@ -223,5 +250,5 @@ These recommendations apply to the tested configuration only.
 - Reference GeoJSON agreement is not a biological accuracy measurement.
 - Training, other CellViT backbones, and non-SVS slides were not
   benchmarked.
-- The ARM64 environment itself has not yet been recreated from scratch on
-  a second machine.
+- The independent environment recreation was performed on the same GB10
+  host, not on a second physical machine.
