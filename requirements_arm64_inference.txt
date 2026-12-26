@@ -1,0 +1,29 @@
+# ARM64 inference pip packages for the cellvit environment.
+# Install PyTorch first from the CUDA 13.0 index; see docs/INSTALL_ARM64.md.
+# Keep numpy==1.26.4. Do not let later packages upgrade NumPy to 2.x.
+#
+# torch and torchvision are installed separately:
+#   pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu130
+#
+# pathopatch is installed with --no-deps after this file.
+
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+openslide-python==1.4.7
+rasterio==1.4.4
+ray==2.55.0
+einops==0.8.2
+timm==1.0.32
+numba==0.68.1
+llvmlite==0.50.0
+ujson==6.1.0
+tqdm==4.70.2
+colorama==0.4.6
+geojson==3.3.0
+natsort==8.4.0
+requests==2.34.2
+future==1.0.0
+huggingface-hub==2.8.0
+pydicom==2.4.4
+wsidicom==0.20.4
+wsidicomizer==0.14.1

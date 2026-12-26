@@ -150,6 +150,24 @@ Note: If the script runs successfully, your environment is ready for use. This a
 * **CuPY**: Multiple cupy version with pip and conda -> Remove all packages for cupy from pip (`pip uninstall cupy`) **and** conda (`conda uninstall cupy`). If you get problems with CuPY and your GPU, please uninstall all cupy packages and install the respective version for your system (CUDA) configurations. For help see here: https://docs.cupy.dev/en/stable/install.html
 * We provide two environments files. The first one is the full conda export to get all packages we used to track the environment along with its dependencies (environment_full.yaml). The other one is a cleaned file that just includes important packages to get the code working (environment.yaml).
 
+### Native ARM64 GPU inference
+
+The installation instructions above remain the original x86_64 procedure.
+Native ARM64 GPU inference on NVIDIA GB10 / DGX Spark-class machines is
+documented separately:
+
+- [docs/INSTALL_ARM64.md](docs/INSTALL_ARM64.md)
+- [docs/BENCHMARK_ARM64.md](docs/BENCHMARK_ARM64.md)
+
+That procedure uses `environment_arm64.yaml` and
+`requirements_arm64_inference.txt`. It does not replace `environment.yaml`
+or `requirements.txt`. The ARM64 installation is independent of the Ray
+actor-scheduling fix submitted separately in
+[PR #47](https://github.com/TIO-IKIM/CellViT-plus-plus/pull/47).
+Whole-slide inference on the 20-core GB10 test machine required that
+scheduling fix. Users on CPU-constrained machines may need PR #47 until
+the upstream scheduler is updated.
+
 ### Docker Image
 We created a beta-version for a docker image. You can pull the image from here: [ikimhoerst/cellvit:beta](https://hub.docker.com/repository/docker/ikimhoerst/cellvit/general). The docker container has all requirements preinstalled and is intended to run on a linux/amd64 plattform. We included the CellViT-SAM-H checkpoint and all classifiers for this model inside the container.
 
